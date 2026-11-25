@@ -3,7 +3,7 @@
  */
 
 import { ethers } from 'ethers';
-import { calculateEntropyConfidence, gradeForScore } from '../ecs.js';
+import { calculateEntropyConfidence, gradeForScore, defaultECSOverrides } from '../ecs.js';
 import { sha256Hex, computeEntropyHash, verifyEntropyObject } from '../verify.js';
 import { generateVEOObject, AnchorNotAvailableError, isAnchoringConfigured } from '../generator.js';
 import { canonicalizeVEOForSigning } from '../canonicalize.js';
@@ -227,12 +227,36 @@ describe('Verify Entropy Object', () => {
     expect(result.errors).toContain('VEO_HASH_MISMATCH');
   });
 
-  test('policy failed → policy_failed level', async () => {
-    const obj = makeValidVEO();
-    obj.confidence.score = 100;
-    const result = await verifyEntropyObject(obj, { min_ecs: 900 });
+  test('policy failed via min_sources -> policy_failed level', async () => {
+    // Build a VEO with 1 source whose ECS is legitimately computed from that source.
+    // Policy requires 2 sources -> policy_failed.
+    // Using a legitimately-computed score avoids triggering ecs_recomputed=false.
+    const sources = makeSources(1);
+    const issuedAt = new Date();
+    const ecs = calculateEntropyConfidence({
+      sources,
+      issuedAt,
+      ...defaultECSOverrides(1),
+      now: issuedAt,
+    });
+    const obj = makeValidVEO({
+      sources,
+      confidence: ecs,
+      issued_at: issuedAt.toISOString(),
+    });
+    const result = await verifyEntropyObject(obj, { min_sources: 2 });
     expect(result.verification_level).toBe('policy_failed');
     expect(result.statuses.policy_status).toBe('failed');
+  });
+
+  test('tampered ECS score -> invalid (ecs_recomputed=false)', async () => {
+    // Directly tampering confidence.score is detected as a structural fault.
+    const obj = makeValidVEO();
+    obj.confidence.score = 100; // tampered: sources would compute ~871
+    const result = await verifyEntropyObject(obj);
+    expect(result.checks.ecs_recomputed).toBe(false);
+    expect(result.verification_level).toBe('invalid');
+    expect(result.errors.some(e => e.startsWith('VEO_ECS_MISMATCH'))).toBe(true);
   });
 
   test('anchor required but missing → policy_failed', async () => {
