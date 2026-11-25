@@ -8,6 +8,7 @@
 
 import express from 'express';
 import { generateVEOObject, AnchorNotAvailableError, isAnchoringConfigured } from './generator.js';
+import { AnchorConfirmationError } from './anchor.js';
 import { verifyEntropyObject } from './verify.js';
 import { getSourceStatus, getGlobalSourceStatus } from './sources.js';
 import { isSigningConfigured, getProviderAddress, getProviderPublicKey } from './signing.js';
@@ -55,8 +56,25 @@ const policyPresets: Record<string, EntropyPolicy> = {
 function policyFromQuery(query: Record<string, unknown>): EntropyPolicy | undefined {
   const preset = query.policy ? policyPresets[String(query.policy)] : undefined;
 
-  if (!query.policy && !query.min_ecs && !query.min_sources && !query.anchor_required) {
+  if (
+    !query.policy &&
+    !query.min_ecs &&
+    !query.min_sources &&
+    !query.anchor_required &&
+    !query.required_source_types
+  ) {
     return undefined;
+  }
+
+  // Parse required_source_types: comma-separated string -> string[]
+  let requiredSourceTypes: string[] | undefined;
+  if (query.required_source_types) {
+    requiredSourceTypes = String(query.required_source_types)
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
+  } else {
+    requiredSourceTypes = preset?.required_source_types;
   }
 
   return {
@@ -67,6 +85,7 @@ function policyFromQuery(query: Record<string, unknown>): EntropyPolicy | undefi
       ? String(query.anchor_required) === 'true'
       : preset?.anchor_required,
     max_latency_ms: query.max_latency_ms ? Number(query.max_latency_ms) : preset?.max_latency_ms,
+    required_source_types: requiredSourceTypes,
   };
 }
 
@@ -84,6 +103,20 @@ veoRouter.get('/entropy', async (req, res, next) => {
         error: 'ANCHOR_REQUIRED_BUT_NOT_AVAILABLE',
         details: {
           anchoring_status: 'disabled_missing_key',
+        },
+      });
+    }
+    // Claim 10 path-b: anchor confirmation (readback) failed.
+    // Spec requires no VEO output on confirmation failure; return a clean 422
+    // analogous to AnchorNotAvailableError rather than propagating as HTTP 500.
+    if (err instanceof AnchorConfirmationError) {
+      return res.status(422).json({
+        valid: false,
+        error: 'ANCHOR_CONFIRMATION_FAILED',
+        details: {
+          anchoring_status: 'readback_mismatch',
+          stored_root: err.storedRoot,
+          expected_root: err.expectedRoot,
         },
       });
     }

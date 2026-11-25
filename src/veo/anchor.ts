@@ -10,6 +10,32 @@ import crypto from 'crypto';
 import { AnchorPackage } from './types.js';
 import { logger } from '../utils/logger.js';
 
+// ── Typed errors ────────────────────────────────────────────────
+
+/**
+ * Thrown when the anchor readback returns a Merkle root that does not match
+ * what was submitted (Claim 10 path-b enablement).
+ *
+ * Callers should treat this as a clean 422 Unprocessable Content response:
+ * the VEO was NOT written to output because confirmation failed, satisfying
+ * the spec requirement that the generator must not output a VEO when anchor
+ * confirmation fails.
+ */
+export class AnchorConfirmationError extends Error {
+  readonly code = 'ANCHOR_CONFIRMATION_FAILED';
+  readonly storedRoot: string;
+  readonly expectedRoot: string;
+
+  constructor(storedRoot: string, expectedRoot: string) {
+    super(
+      `Anchor readback mismatch: stored=${storedRoot} expected=${expectedRoot}`
+    );
+    this.name = 'AnchorConfirmationError';
+    this.storedRoot = storedRoot;
+    this.expectedRoot = expectedRoot;
+  }
+}
+
 const MERKLE_ANCHOR_ABI = [
   'function anchorBatch(string batchId, bytes32 merkleRoot, uint256 batchSize, string clientId) external returns (uint256 blockNumber)',
   'function getBatchRoot(string batchId) external view returns (bytes32 root, uint256 blockNumber, uint256 timestamp, uint256 batchSize)',
@@ -112,7 +138,9 @@ export async function anchorVEO(entropyHash: string, objectId: string): Promise<
   const storedRootHex = ethers.hexlify(storedRoot);
 
   if (storedRootHex.toLowerCase() !== rootBytes32.toLowerCase()) {
-    throw new Error(`Anchor readback mismatch: stored=${storedRootHex} expected=${rootBytes32}`);
+    // Throw a typed error so routes.ts can return a clean 422 instead of
+    // propagating a generic Error that lands as HTTP 500.
+    throw new AnchorConfirmationError(storedRootHex, rootBytes32);
   }
 
   lastAnchorTx = result.txHash;

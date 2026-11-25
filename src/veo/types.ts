@@ -26,6 +26,22 @@ export interface EntropyConfidence {
   manipulation_resistance?: number;
   verification_success?: number;
   availability?: number;
+  /**
+   * Number of sources that used fallback-crypto-random instead of a live feed.
+   * Formally typed here (Claim 15 enablement); no index-signature reliance.
+   */
+  fallback_count?: number;
+  /**
+   * Number of sources that returned live (non-fallback) entropy.
+   * Formally typed here; no index-signature reliance.
+   */
+  live_source_count?: number;
+  /**
+   * Overall source pipeline status derived from fallback_count vs total sources.
+   * Values: 'live' | 'degraded' | 'fallback_only' | 'failed'.
+   * Formally typed here; no index-signature reliance.
+   */
+  source_status?: string;
   [key: string]: unknown;
 }
 
@@ -62,6 +78,12 @@ export interface EntropyPolicy {
   audit_required?: boolean;
   max_latency_ms?: number;
   allowed_sources?: string[];
+  /**
+   * Required entropy source types that must be present in the VEO.
+   * Verification fails if any listed type is absent from sources[].
+   * Claim 18 enablement: "required entropy source types" policy dimension.
+   */
+  required_source_types?: string[];
   [key: string]: unknown;
 }
 

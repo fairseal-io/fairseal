@@ -10,7 +10,7 @@
 
 import crypto from 'crypto';
 import { VerifiableEntropyObject, EntropyPolicy } from './types.js';
-import { calculateEntropyConfidence } from './ecs.js';
+import { calculateEntropyConfidence, defaultECSOverrides } from './ecs.js';
 import { sha256Hex } from './verify.js';
 import {
   fetchDrandEntropy,
@@ -61,12 +61,11 @@ export async function generateVEOObject(policy?: EntropyPolicy): Promise<Verifia
   const entropy_hash = sha256Hex(entropy);
 
   const sources = sourceResults.map(s => s.record);
+  // Use shared defaults so the verifier can reproduce this score identically.
   const confidence = calculateEntropyConfidence({
     sources,
     issuedAt,
-    manipulationResistance: sources.length >= 3 ? 900 : 750,
-    verificationSuccess: 850,
-    availability: 800,
+    ...defaultECSOverrides(sources.length),
   });
 
   const id = objectId();

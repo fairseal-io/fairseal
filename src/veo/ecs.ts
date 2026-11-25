@@ -11,6 +11,30 @@
 
 import { EntropyConfidence, EntropySourceRecord, VEOGrade } from './types.js';
 
+// ── Shared generator/verifier defaults ──────────────────────
+
+export interface ECSDefaultOverrides {
+  manipulationResistance: number;
+  verificationSuccess: number;
+  availability: number;
+}
+
+/**
+ * Returns the standard ECS input overrides used by the VEO generator.
+ * Extracted here so the verifier can reproduce the exact same scoring
+ * without duplicating constants (Claim 14/15 enablement).
+ *
+ * Both generator and verifier MUST call this function with the number of
+ * source records to ensure identical base values before fallback penalties.
+ */
+export function defaultECSOverrides(sourceCount: number): ECSDefaultOverrides {
+  return {
+    manipulationResistance: sourceCount >= 3 ? 900 : 750,
+    verificationSuccess: 850,
+    availability: 800,
+  };
+}
+
 export type SourceStatus = 'live' | 'degraded' | 'fallback_only' | 'failed';
 
 export interface ECSInput {
