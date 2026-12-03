@@ -106,6 +106,7 @@ Related standards: payment-authorization protocols like Google/Mastercard **AP2*
 
 ## Listings
 
+- [![Settlement-verified on PayAPI Market](https://payapi.market/badge/fairseal-cryptographic-receipts-api.svg)](https://payapi.market/api/fairseal-cryptographic-receipts-api)
 - [PayAPI Market — FairSeal Cryptographic Receipts API](https://payapi.market/api/fairseal-cryptographic-receipts-api) — verified listing (settled on-chain test payment)
 
 ## License
