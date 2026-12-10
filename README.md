@@ -108,6 +108,7 @@ Related standards: payment-authorization protocols like Google/Mastercard **AP2*
 
 - [![Settlement-verified on PayAPI Market](https://payapi.market/badge/fairseal-cryptographic-receipts-api.svg)](https://payapi.market/api/fairseal-cryptographic-receipts-api)
 - [PayAPI Market — FairSeal Cryptographic Receipts API](https://payapi.market/api/fairseal-cryptographic-receipts-api) — verified listing (settled on-chain test payment)
+- [![Graded by Lumière PayCheck](https://lumierepaycheck.org/badge?url=https%3A%2F%2Fx402.fairseal.io%2Fv1%2Fpii%2Fdetect)](https://lumierepaycheck.org/sellers/x402.fairseal.io) — 3 x402 endpoints graded **Proceed** (real paid tests + uptime monitoring, auto-updating)
 
 ## License
 
